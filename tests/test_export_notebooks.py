@@ -1,0 +1,195 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts.export_notebooks import (
+    Notebook,
+    discover_notebooks,
+    export_notebook,
+    read_notebook,
+    render_index,
+    set_html_title,
+)
+
+
+def write_notebook(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "with app.setup:\n"
+        '    NOTEBOOK_TITLE = "Example"\n'
+        '    NOTEBOOK_LEVEL = "L3"\n'
+        '    NOTEBOOK_THEMES = ("densité",)\n',
+        encoding="utf-8",
+    )
+
+
+class ExportNotebooksTests(unittest.TestCase):
+    def test_discovers_nested_notebooks_and_excludes_utils(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            notebooks_dir = Path(temporary_directory) / "notebooks"
+            write_notebook(notebooks_dir / "first.py")
+            write_notebook(notebooks_dir / "nested" / "second.py")
+            (notebooks_dir / "utils.py").write_text("not a notebook", encoding="utf-8")
+
+            notebooks = discover_notebooks(notebooks_dir)
+
+            self.assertEqual(
+                [notebook.source.name for notebook in notebooks],
+                ["first.py", "second.py"],
+            )
+
+    def test_rejects_missing_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source = Path(temporary_directory) / "notebook.py"
+            source.write_text(
+                "with app.setup:\n"
+                '    NOTEBOOK_LEVEL = "L3"\n'
+                '    NOTEBOOK_THEMES = ("densité",)\n',
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(
+                ValueError, "NOTEBOOK_TITLE must be declared in app.setup"
+            ):
+                discover_notebooks(source.parent)
+
+    def test_rejects_metadata_outside_app_setup(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source = Path(temporary_directory) / "notebook.py"
+            source.write_text(
+                'NOTEBOOK_TITLE = "Example"\n'
+                'NOTEBOOK_LEVEL = "L3"\n'
+                'NOTEBOOK_THEMES = ("densité",)\n',
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(
+                ValueError, "NOTEBOOK_TITLE must be declared in app.setup"
+            ):
+                read_notebook(source)
+
+    def test_reads_metadata_from_app_setup(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source = Path(temporary_directory) / "notebook.py"
+            source.write_text(
+                'with app.setup:\n'
+                '    NOTEBOOK_TITLE = "Example"\n'
+                '    NOTEBOOK_LEVEL = "L3"\n'
+                '    NOTEBOOK_THEMES = ("densité",)\n',
+                encoding="utf-8",
+            )
+
+            notebook = read_notebook(source)
+
+            self.assertEqual(notebook.title, "Example")
+            self.assertEqual(notebook.levels, ("L3",))
+            self.assertEqual(notebook.themes, ("densité",))
+
+    def test_reads_multiple_levels_from_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source = Path(temporary_directory) / "notebook.py"
+            source.write_text(
+                'with app.setup:\n'
+                '    NOTEBOOK_TITLE = "Example"\n'
+                '    NOTEBOOK_LEVEL = ("L3", "M1")\n'
+                '    NOTEBOOK_THEMES = ("densité",)\n',
+                encoding="utf-8",
+            )
+
+            notebook = read_notebook(source)
+
+            self.assertEqual(notebook.levels, ("L3", "M1"))
+
+    def test_rejects_unknown_level_in_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source = Path(temporary_directory) / "notebook.py"
+            source.write_text(
+                'with app.setup:\n'
+                '    NOTEBOOK_TITLE = "Example"\n'
+                '    NOTEBOOK_LEVEL = ("L3", "Doctorat")\n'
+                '    NOTEBOOK_THEMES = ("densité",)\n',
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "every NOTEBOOK_LEVEL entry"):
+                read_notebook(source)
+
+    def test_export_forces_overwrite_and_sets_html_title(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            notebook = Notebook(
+                source=root / "notebook.py",
+                slug="notebook",
+                title="A & B",
+                levels=("L3",),
+                themes=("densité",),
+            )
+
+            def create_export(command: list[str], check: bool, cwd: Path) -> None:
+                output = Path(command[command.index("-o") + 1])
+                output.mkdir(parents=True)
+                (output / "index.html").write_text(
+                    "<html><head><title>Old</title></head><body></body></html>",
+                    encoding="utf-8",
+                )
+
+            with patch(
+                "scripts.export_notebooks.subprocess.run", side_effect=create_export
+            ) as run:
+                export_notebook(notebook, root / "site", root)
+
+            command = run.call_args.args[0]
+            self.assertIn("--force", command)
+            self.assertEqual(
+                (root / "site" / "notebook" / "index.html").read_text(
+                    encoding="utf-8"
+                ),
+                "<html><head><title>A &amp; B</title></head><body></body></html>",
+            )
+
+    def test_inserts_html_title_when_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            page = Path(temporary_directory) / "index.html"
+            page.write_text("<html><head></head><body></body></html>", encoding="utf-8")
+
+            set_html_title(page, "Example")
+
+            self.assertIn("<head>  <title>Example</title>\n</head>", page.read_text())
+
+    def test_index_renders_metadata_and_filter_options(self) -> None:
+        notebooks = [
+            Notebook(
+                source=Path("densites_jointes.py"),
+                slug="densites_jointes",
+                title="Densités & transformations",
+                levels=("L3", "M1"),
+                themes=("densité", "loi normale"),
+            ),
+            Notebook(
+                source=Path("convergence.py"),
+                slug="convergence",
+                title="Convergence",
+                levels=("M1",),
+                themes=("convergence",),
+            ),
+        ]
+
+        page = render_index(notebooks)
+
+        self.assertIn("Densités &amp; transformations", page)
+        self.assertIn('data-levels="L3 M1"', page)
+        self.assertIn("Niveau : L3, M1", page)
+        self.assertIn('name="level" value="L3"', page)
+        self.assertIn('name="level" value="M1"', page)
+        self.assertIn('name="theme" value="loi normale"', page)
+        self.assertIn('<span class="tag-theme">densité</span>', page)
+        self.assertIn("card.dataset.levels.split(/\\s+/)", page)
+        self.assertIn("[...selectedLevels].some(level => cardLevels.includes(level))", page)
+        self.assertIn("[...selectedThemes].some", page)
+
+
+if __name__ == "__main__":
+    unittest.main()
