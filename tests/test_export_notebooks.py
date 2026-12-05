@@ -11,6 +11,7 @@ from scripts.export_notebooks import (
     export_notebook,
     read_notebook,
     render_index,
+    rewrite_notebook_links,
     set_html_title,
 )
 
@@ -158,6 +159,48 @@ class ExportNotebooksTests(unittest.TestCase):
             set_html_title(page, "Example")
 
             self.assertIn("<head>  <title>Example</title>\n</head>", page.read_text())
+
+    def test_rewrites_links_to_exported_notebook_pages(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            notebooks_dir = root / "notebooks"
+            current_source = notebooks_dir / "current.py"
+            target_source = notebooks_dir / "densites_jointes.py"
+            write_notebook(current_source)
+            write_notebook(target_source)
+            current = Notebook(
+                source=current_source,
+                slug="current",
+                title="Current",
+                levels=("L3",),
+                themes=("densité",),
+            )
+            target = Notebook(
+                source=target_source,
+                slug="densites_jointes",
+                title="Densités jointes",
+                levels=("L3",),
+                themes=("densité",),
+            )
+            page = root / "site" / "current" / "index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text(
+                '<a href="densites_jointes.py">Densités jointes</a>'
+                '<a href="./densites_jointes.py?view=1#cell-2">With suffix</a>'
+                '<a href="https://example.com/densites_jointes.py">External</a>'
+                '<a href="missing.py">Missing</a>',
+                encoding="utf-8",
+            )
+
+            rewrite_notebook_links(page, current, [current, target])
+
+            self.assertEqual(
+                page.read_text(encoding="utf-8"),
+                '<a href="../densites_jointes/">Densités jointes</a>'
+                '<a href="../densites_jointes/?view=1#cell-2">With suffix</a>'
+                '<a href="https://example.com/densites_jointes.py">External</a>'
+                '<a href="missing.py">Missing</a>',
+            )
 
     def test_index_renders_metadata_and_filter_options(self) -> None:
         notebooks = [

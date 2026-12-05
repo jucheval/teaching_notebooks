@@ -5,9 +5,9 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from html import escape
+from html import escape, unescape
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOKS_DIR = ROOT / "notebooks"
@@ -15,6 +15,11 @@ SITE_DIR = ROOT / "site"
 LEVELS = {"L1", "L2", "L3", "M1", "M2"}
 TITLE_ELEMENT = re.compile(r"<title\b[^>]*>.*?</title\s*>", re.IGNORECASE | re.DOTALL)
 HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
+ANCHOR_TAG = re.compile(r"<a\b[^>]*>", re.IGNORECASE | re.DOTALL)
+HREF_ATTRIBUTE = re.compile(
+    r"""(?P<prefix>\bhref\s*=\s*)(?P<quote>["'])(?P<url>.*?)(?P=quote)""",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 @dataclass(frozen=True)
@@ -135,6 +140,43 @@ def set_html_title(page: Path, title: str) -> None:
     page.write_text(updated_content, encoding="utf-8")
 
 
+def rewrite_notebook_links(
+    page: Path, notebook: Notebook, notebooks: list[Notebook]
+) -> None:
+    notebooks_by_source = {
+        candidate.source.resolve(): candidate for candidate in notebooks
+    }
+
+    def rewrite_anchor(match: re.Match[str]) -> str:
+        def rewrite_href(href_match: re.Match[str]) -> str:
+            original_href = href_match.group("url")
+            parsed = urlsplit(unescape(original_href))
+            if (
+                parsed.scheme
+                or parsed.netloc
+                or not parsed.path.endswith(".py")
+                or parsed.path.startswith("/")
+            ):
+                return href_match.group(0)
+
+            source = (notebook.source.parent / unquote(parsed.path)).resolve()
+            target = notebooks_by_source.get(source)
+            if target is None:
+                return href_match.group(0)
+
+            target_path = f"../{quote(target.slug, safe='')}/"
+            href = urlunsplit(("", "", target_path, parsed.query, parsed.fragment))
+            return (
+                f"{href_match.group('prefix')}{href_match.group('quote')}"
+                f"{escape(href, quote=True)}{href_match.group('quote')}"
+            )
+
+        return HREF_ATTRIBUTE.sub(rewrite_href, match.group(0), count=1)
+
+    content = page.read_text(encoding="utf-8")
+    page.write_text(ANCHOR_TAG.sub(rewrite_anchor, content), encoding="utf-8")
+
+
 def export_notebook(notebook: Notebook, site_dir: Path, root: Path) -> None:
     output = site_dir / notebook.slug
     subprocess.run(
@@ -167,6 +209,9 @@ def main() -> None:
 
     for notebook in notebooks:
         export_notebook(notebook, SITE_DIR, ROOT)
+        rewrite_notebook_links(
+            SITE_DIR / notebook.slug / "index.html", notebook, notebooks
+        )
 
     (SITE_DIR / ".nojekyll").write_text("", encoding="utf-8")
     (SITE_DIR / "index.html").write_text(render_index(notebooks), encoding="utf-8")
