@@ -431,7 +431,7 @@ def _():
     return affine_q1, affine_q2
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(affine_det, affine_q1, affine_q2):
     affine_q1  # noqa :B018
     affine_q2  # noqa :B018
@@ -491,8 +491,19 @@ def _():
         label="Nombre de points simulés :",
         show_value=True,
     )
-    mo.hstack([affine_matrix, affine_n], wrap=True, justify="start")
+    mo.hstack(
+        [affine_matrix, affine_n], wrap=True, justify="start", gap=3, align="center"
+    )
     return affine_matrix, affine_n
+
+
+@app.cell(hide_code=True)
+def _():
+    mo.md(r"""
+    Vous pouvez modifier les coefficients de la matrice $A$ par clic/déplacement. Observez la modification du parallélogramme ci-dessous.
+
+    Glissez un rectangle dans le carré de gauche. Les <span style="color: crimson;">points associés</span> restent visibles dans le plan $(u,v)$.
+    """)
 
 
 @app.cell
@@ -546,18 +557,10 @@ def _(affine_matrix, affine_n):
         "v",
         right_point_size=28 * abs(affine_det) / 4,
     )
-    mo.vstack(
-        [
-            mo.md(
-                "Glissez un rectangle dans le carré de gauche. Les points associés "
-                "restent visibles dans le plan $(u,v)$."
-            ),
-            mo.ui.altair_chart(
-                affine_chart,
-                chart_selection=False,
-                legend_selection=False,
-            ),
-        ]
+    mo.ui.altair_chart(
+        affine_chart,
+        chart_selection=False,
+        legend_selection=False,
     )
     return (affine_det,)
 
@@ -599,7 +602,7 @@ def _():
     return polar_q1, polar_q2
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(polar_q1, polar_q2):
     if polar_q2.value is None:
         polar_feedback2 = "⏳ Attente de réponse."
@@ -632,6 +635,13 @@ def _():
     )
     polar_n  # noqa :B018
     return (polar_n,)
+
+
+@app.cell(hide_code=True)
+def _():
+    mo.md(r"""
+    Glissez un rectangle dans le carré de gauche. Les <span style="color: crimson;">points associés</span> restent visibles dans le plan $(\theta,r)$.
+    """)
 
 
 @app.cell
@@ -705,18 +715,10 @@ def _(
         "θ (rad)",
         "r",
     )
-    mo.vstack(
-        [
-            mo.md(
-                "Glissez un rectangle dans le carré de gauche. Les points associés "
-                "restent visibles dans le plan $(\\theta,r)$."
-            ),
-            mo.ui.altair_chart(
-                polar_chart,
-                chart_selection=False,
-                legend_selection=False,
-            ),
-        ]
+    mo.ui.altair_chart(
+        polar_chart,
+        chart_selection=False,
+        legend_selection=False,
     )
 
 
@@ -757,7 +759,7 @@ def _():
     return disk_q1, disk_q2
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(disk_q1, disk_q2):
     disk_q1  # noqa :B018
     disk_q2  # noqa :B018
@@ -801,6 +803,13 @@ def _():
     )
     disk_n  # noqa :B018
     return (disk_n,)
+
+
+@app.cell(hide_code=True)
+def _():
+    mo.md(r"""
+    Glissez un rectangle dans le carré de gauche. Les <span style="color: crimson;">points associés</span>restent visibles dans le plan $(u,v)$.
+    """)
 
 
 @app.cell
@@ -861,6 +870,12 @@ def _(
         "u",
         "v",
     )
+    mo.ui.altair_chart(
+        disk_chart,
+        chart_selection=False,
+        legend_selection=False,
+    )
+
 
 @app.cell
 def _():

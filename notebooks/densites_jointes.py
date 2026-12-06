@@ -30,7 +30,7 @@ with app.setup:
     DISK_RADIUS = 0.5
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _():
     mo.md(
         "# "
@@ -80,7 +80,7 @@ def _():
     return (law,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(law, law_key):
     law  # noqa :B018
     if law_key == "square":
@@ -96,7 +96,7 @@ def _(law, law_key):
     mo.hstack([law, mo.md(f"**Densité jointe :**  {_density}")], justify="start")
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(law):
     mo.md(rf"""
     L'animation ci-dessous permet de modifier les points de conditionnement $x_0$ et $y_0$. 
@@ -124,7 +124,7 @@ def _(law):
     return conditional_answer, marginal_answer
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(conditional_answer, law, marginal_answer):
     _law_key = LAW_KEYS[law.value]
     _conditional_changes = _law_key != "square"
@@ -202,7 +202,7 @@ def _(law):
     return initial_x0, initial_y0
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(initial_x0, initial_y0, law):
     law_key = LAW_KEYS[law.value]
     x_domain, y_domain = domain_for(law_key)
