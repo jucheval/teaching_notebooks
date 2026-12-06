@@ -490,6 +490,7 @@ def _():
         value=500,
         label="Nombre de points simulés :",
         show_value=True,
+        debounce=True,
     )
     mo.hstack(
         [affine_matrix, affine_n], wrap=True, justify="start", gap=3, align="center"
@@ -632,6 +633,7 @@ def _():
         value=500,
         label="Nombre de points simulés :",
         show_value=True,
+        debounce=True,
     )
     polar_n  # noqa :B018
     return (polar_n,)
@@ -800,6 +802,7 @@ def _():
         value=500,
         label="Nombre de points simulés :",
         show_value=True,
+        debounce=True,
     )
     disk_n  # noqa :B018
     return (disk_n,)
