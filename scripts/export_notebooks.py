@@ -5,9 +5,9 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from html import escape
+from html import escape, unescape
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOKS_DIR = ROOT / "notebooks"
@@ -15,6 +15,11 @@ SITE_DIR = ROOT / "site"
 LEVELS = {"L1", "L2", "L3", "M1", "M2"}
 TITLE_ELEMENT = re.compile(r"<title\b[^>]*>.*?</title\s*>", re.IGNORECASE | re.DOTALL)
 HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
+ANCHOR_TAG = re.compile(r"<a\b[^>]*>", re.IGNORECASE | re.DOTALL)
+HREF_ATTRIBUTE = re.compile(
+    r"""(?P<prefix>\bhref\s*=\s*)(?P<quote>["'])(?P<url>.*?)(?P=quote)""",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 @dataclass(frozen=True)
@@ -50,7 +55,9 @@ def _read_notebook_constant(tree: ast.Module, source: Path, name: str) -> object
             else:
                 continue
 
-            if not any(isinstance(target, ast.Name) and target.id == name for target in targets):
+            if not any(
+                isinstance(target, ast.Name) and target.id == name for target in targets
+            ):
                 continue
             try:
                 return ast.literal_eval(value)
@@ -76,11 +83,15 @@ def read_notebook(source: Path) -> Notebook:
     elif isinstance(level_value, (list, tuple)):
         levels = tuple(level_value)
     else:
-        raise ValueError(f"{source}: NOTEBOOK_LEVEL must be a level or a non-empty list or tuple")
+        raise ValueError(
+            f"{source}: NOTEBOOK_LEVEL must be a level or a non-empty list or tuple"
+        )
     if not levels:
         raise ValueError(f"{source}: NOTEBOOK_LEVEL must not be empty")
     if any(not isinstance(level, str) or level not in LEVELS for level in levels):
-        raise ValueError(f"{source}: every NOTEBOOK_LEVEL entry must be one of {sorted(LEVELS)}")
+        raise ValueError(
+            f"{source}: every NOTEBOOK_LEVEL entry must be one of {sorted(LEVELS)}"
+        )
     if len(set(levels)) != len(levels):
         raise ValueError(f"{source}: NOTEBOOK_LEVEL entries must be unique")
 
@@ -88,7 +99,9 @@ def read_notebook(source: Path) -> Notebook:
     if not isinstance(themes, (list, tuple)) or not themes:
         raise ValueError(f"{source}: NOTEBOOK_THEMES must be a non-empty list or tuple")
     if any(not isinstance(theme, str) or not theme.strip() for theme in themes):
-        raise ValueError(f"{source}: every NOTEBOOK_THEMES entry must be a non-empty string")
+        raise ValueError(
+            f"{source}: every NOTEBOOK_THEMES entry must be a non-empty string"
+        )
 
     return Notebook(
         source=source,
@@ -101,7 +114,9 @@ def read_notebook(source: Path) -> Notebook:
 
 def discover_notebooks(notebooks_dir: Path) -> list[Notebook]:
     sources = sorted(
-        source for source in notebooks_dir.rglob("*.py") if source != notebooks_dir / "utils.py"
+        source
+        for source in notebooks_dir.rglob("*.py")
+        if source != notebooks_dir / "notebooks_utils.py"
     )
     notebooks = [read_notebook(source) for source in sources]
 
@@ -123,16 +138,57 @@ def discover_notebooks(notebooks_dir: Path) -> list[Notebook]:
 def set_html_title(page: Path, title: str) -> None:
     content = page.read_text(encoding="utf-8")
     title_element = f"<title>{escape(title)}</title>"
-    updated_content, count = TITLE_ELEMENT.subn(lambda _: title_element, content, count=1)
+    updated_content, count = TITLE_ELEMENT.subn(
+        lambda _: title_element, content, count=1
+    )
     if count == 0:
         head_end = HEAD_END.search(content)
         if head_end is None:
             raise ValueError(f"{page}: exported HTML has no </head> element")
         updated_content = (
-            content[: head_end.start()] + f"  {title_element}\n" + content[head_end.start() :]
+            content[: head_end.start()]
+            + f"  {title_element}\n"
+            + content[head_end.start() :]
         )
 
     page.write_text(updated_content, encoding="utf-8")
+
+
+def rewrite_notebook_links(
+    page: Path, notebook: Notebook, notebooks: list[Notebook]
+) -> None:
+    notebooks_by_source = {
+        candidate.source.resolve(): candidate for candidate in notebooks
+    }
+
+    def rewrite_anchor(match: re.Match[str]) -> str:
+        def rewrite_href(href_match: re.Match[str]) -> str:
+            original_href = href_match.group("url")
+            parsed = urlsplit(unescape(original_href))
+            if (
+                parsed.scheme
+                or parsed.netloc
+                or not parsed.path.endswith(".py")
+                or parsed.path.startswith("/")
+            ):
+                return href_match.group(0)
+
+            source = (notebook.source.parent / unquote(parsed.path)).resolve()
+            target = notebooks_by_source.get(source)
+            if target is None:
+                return href_match.group(0)
+
+            target_path = f"../{quote(target.slug, safe='')}/"
+            href = urlunsplit(("", "", target_path, parsed.query, parsed.fragment))
+            return (
+                f"{href_match.group('prefix')}{href_match.group('quote')}"
+                f"{escape(href, quote=True)}{href_match.group('quote')}"
+            )
+
+        return HREF_ATTRIBUTE.sub(rewrite_href, match.group(0), count=1)
+
+    content = page.read_text(encoding="utf-8")
+    page.write_text(ANCHOR_TAG.sub(rewrite_anchor, content), encoding="utf-8")
 
 
 def export_notebook(notebook: Notebook, site_dir: Path, root: Path) -> None:
@@ -167,6 +223,9 @@ def main() -> None:
 
     for notebook in notebooks:
         export_notebook(notebook, SITE_DIR, ROOT)
+        rewrite_notebook_links(
+            SITE_DIR / notebook.slug / "index.html", notebook, notebooks
+        )
 
     (SITE_DIR / ".nojekyll").write_text("", encoding="utf-8")
     (SITE_DIR / "index.html").write_text(render_index(notebooks), encoding="utf-8")

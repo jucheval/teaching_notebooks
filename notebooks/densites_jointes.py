@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.26.0"
+__generated_with = "0.26.1"
 app = marimo.App(width="medium")
 
 with app.setup:
@@ -13,6 +13,7 @@ with app.setup:
     import altair as alt
     import marimo as mo
     import numpy as np
+    from notebooks_utils import end_note, going_further
 
     LAW_KEYS = {
         "Uniforme sur le carré": "square",
@@ -29,7 +30,7 @@ with app.setup:
     DISK_RADIUS = 0.5
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _():
     mo.md(
         "# "
@@ -79,7 +80,7 @@ def _():
     return (law,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(law, law_key):
     law  # noqa :B018
     if law_key == "square":
@@ -95,7 +96,7 @@ def _(law, law_key):
     mo.hstack([law, mo.md(f"**Densité jointe :**  {_density}")], justify="start")
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(law):
     mo.md(rf"""
     L'animation ci-dessous permet de modifier les points de conditionnement $x_0$ et $y_0$. 
@@ -123,7 +124,7 @@ def _(law):
     return conditional_answer, marginal_answer
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(conditional_answer, law, marginal_answer):
     _law_key = LAW_KEYS[law.value]
     _conditional_changes = _law_key != "square"
@@ -201,7 +202,7 @@ def _(law):
     return initial_x0, initial_y0
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(initial_x0, initial_y0, law):
     law_key = LAW_KEYS[law.value]
     x_domain, y_domain = domain_for(law_key)
@@ -789,6 +790,24 @@ def _(initial_x0, initial_y0, law):
     )
     main_widget  # noqa :B018
     return (law_key,)
+
+
+@app.cell
+def _():
+    _next_notebooks = {
+        "Transformation de couples de variables aléatoires": "transformations_va.py"
+    }
+    going_further(_next_notebooks)
+
+
+@app.cell
+def _():
+    end_note(
+        "Julien Chevallier",
+        "julien.chevallier@unicaen.fr",
+        "https://jucheval.github.io",
+        True,
+    )
 
 
 @app.function
