@@ -8,7 +8,7 @@ def end_note(
     ai_str = " (assisté par IA)" if ai_assisted else ""
     return mo.vstack(
         [
-            mo.md(f"<small>Auteur : [{author}](mailto:{author_link}){ai_str}.</small>"),
+            mo.md(f"<small>Auteur : [{author}]({author_link}){ai_str}.</small>"),
             mo.md(
                 f"<small>Une remarque, une erreur ou une suggestion d'amélioration ? [N'hésitez pas à me contacter](mailto:{email})</small>"
             ),
@@ -21,5 +21,5 @@ def end_note(
 def going_further(notebooks: dict) -> mo.Html:
     return mo.md(
         "## Pour aller plus loin\n\n"
-        + "\n".join(f"- [{name}](/{path})" for name, path in notebooks.items())
+        + "\n".join(f"- [{name}]({path})" for name, path in notebooks.items())
     )
