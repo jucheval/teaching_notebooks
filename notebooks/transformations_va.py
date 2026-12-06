@@ -808,7 +808,7 @@ def _():
 @app.cell(hide_code=True)
 def _():
     mo.md(r"""
-    Glissez un rectangle dans le carré de gauche. Les <span style="color: crimson;">points associés</span>restent visibles dans le plan $(u,v)$.
+    Glissez un rectangle dans le carré de gauche. Les <span style="color: crimson;">points associés</span> restent visibles dans le plan $(u,v)$.
     """)
 
 
