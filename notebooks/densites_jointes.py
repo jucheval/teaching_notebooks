@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.26.0"
+__generated_with = "0.26.1"
 app = marimo.App(width="medium")
 
 with app.setup:
@@ -13,6 +13,7 @@ with app.setup:
     import altair as alt
     import marimo as mo
     import numpy as np
+    from notebooks_utils import end_note, going_further
 
     LAW_KEYS = {
         "Uniforme sur le carré": "square",
@@ -789,6 +790,24 @@ def _(initial_x0, initial_y0, law):
     )
     main_widget  # noqa :B018
     return (law_key,)
+
+
+@app.cell
+def _():
+    _next_notebooks = {
+        "Transformation de couples de variables aléatoires": "transformations_va.py"
+    }
+    going_further(_next_notebooks)
+
+
+@app.cell
+def _():
+    end_note(
+        "Julien Chevallier",
+        "julien.chevallier@unicaen.fr",
+        "https://jucheval.github.io",
+        True,
+    )
 
 
 @app.function

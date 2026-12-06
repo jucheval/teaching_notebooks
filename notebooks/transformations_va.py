@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.26.0"
+__generated_with = "0.26.1"
 app = marimo.App(width="medium")
 
 with app.setup:
@@ -13,6 +13,7 @@ with app.setup:
     import altair as alt
     import marimo as mo
     import numpy as np
+    from notebooks_utils import end_note
 
     SAMPLE_SIZES = [100, 250, 500, 1000, 2000]
     GRID_SIZE = 61
@@ -860,18 +861,14 @@ def _(
         "u",
         "v",
     )
-    mo.vstack(
-        [
-            mo.md(
-                "Glissez un rectangle dans le carré de gauche. Les points associés "
-                "restent visibles dans le plan $(u,v)$."
-            ),
-            mo.ui.altair_chart(
-                disk_chart,
-                chart_selection=False,
-                legend_selection=False,
-            ),
-        ]
+
+@app.cell
+def _():
+    end_note(
+        "Julien Chevallier",
+        "julien.chevallier@unicaen.fr",
+        "https://jucheval.github.io",
+        True,
     )
 
 
