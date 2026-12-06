@@ -158,57 +158,25 @@ def polygon_density_records(vertices, density):
 
 
 @app.function
-def polar_density_polygon_records(theta_edges, radius_edges):
-    theta_limits = polar_radius_limit(theta_edges)
+def polar_density_band_records(theta_grid, radius_edges):
+    limits = polar_radius_limit(theta_grid)
     records = []
-    cell_id = 0
-    for theta_0, theta_1, limit_0, limit_1 in zip(
-        theta_edges[:-1],
-        theta_edges[1:],
-        theta_limits[:-1],
-        theta_limits[1:],
-        strict=True,
-    ):
-
-        def support_difference(
-            point, theta_0=theta_0, theta_1=theta_1, limit_0=limit_0, limit_1=limit_1
-        ):
-            theta_fraction = (point[0] - theta_0) / (theta_1 - theta_0)
-            radius_limit = limit_0 + theta_fraction * (limit_1 - limit_0)
-            return point[1] - radius_limit
-
-        for radius_0, radius_1 in itertools.pairwise(radius_edges):
-            cell_id += 1
-            vertices = np.array(
-                [
-                    [theta_0, radius_0],
-                    [theta_1, radius_0],
-                    [theta_1, radius_1],
-                    [theta_0, radius_1],
-                ]
+    for band_id, (r0, r1) in enumerate(itertools.pairwise(radius_edges)):
+        y_lo = np.minimum(r0, limits)
+        y_hi = np.minimum(r1, limits)
+        if np.all(y_hi <= y_lo + 1e-12):
+            continue
+        density = float((r0 + r1) / 8)
+        for theta, lo, hi in zip(theta_grid, y_lo, y_hi, strict=True):
+            records.append(
+                {
+                    "cell": band_id,
+                    "x": float(theta),
+                    "y": float(hi),
+                    "y2": float(lo),
+                    "density": density,
+                }
             )
-            clipped = []
-            for start, end in zip(vertices, np.roll(vertices, -1, axis=0), strict=True):
-                start_difference = support_difference(start)
-                end_difference = support_difference(end)
-                start_inside = start_difference <= 1e-12
-                end_inside = end_difference <= 1e-12
-                if start_inside:
-                    clipped.append(start)
-                if start_inside != end_inside:
-                    fraction = start_difference / (start_difference - end_difference)
-                    clipped.append(start + fraction * (end - start))
-            if len(clipped) < 3:
-                continue
-            clipped = np.asarray(clipped)
-            x, y = clipped.T
-            area = 0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
-            if area <= 1e-14:
-                continue
-            density = float((radius_0 + radius_1) / 8)
-            for record in polygon_density_records(clipped, density):
-                record["cell"] = cell_id
-                records.append(record)
     return records
 
 
@@ -490,6 +458,7 @@ def _():
         value=500,
         label="Nombre de points simulés :",
         show_value=True,
+        debounce=True,
     )
     mo.hstack(
         [affine_matrix, affine_n], wrap=True, justify="start", gap=3, align="center"
@@ -632,6 +601,7 @@ def _():
         value=500,
         label="Nombre de points simulés :",
         show_value=True,
+        debounce=True,
     )
     polar_n  # noqa :B018
     return (polar_n,)
@@ -657,8 +627,8 @@ def _():
             zip(polar_theta_grid, polar_limit, strict=True)
         )
     ]
-    polar_right_density = polar_density_polygon_records(
-        np.linspace(-np.pi, np.pi, 181),
+    polar_right_density = polar_density_band_records(
+        polar_theta_grid,
         np.linspace(0.0, np.sqrt(2), 25),
     )
     return (
@@ -800,6 +770,7 @@ def _():
         value=500,
         label="Nombre de points simulés :",
         show_value=True,
+        debounce=True,
     )
     disk_n  # noqa :B018
     return (disk_n,)
@@ -808,7 +779,7 @@ def _():
 @app.cell(hide_code=True)
 def _():
     mo.md(r"""
-    Glissez un rectangle dans le carré de gauche. Les <span style="color: crimson;">points associés</span>restent visibles dans le plan $(u,v)$.
+    Glissez un rectangle dans le carré de gauche. Les <span style="color: crimson;">points associés</span> restent visibles dans le plan $(u,v)$.
     """)
 
 
