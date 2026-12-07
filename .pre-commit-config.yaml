@@ -1,0 +1,50 @@
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.1
+    hooks:
+      # Run the linter
+      - id: ruff-check
+        args: [--fix]
+      # Run the formatter
+      - id: ruff-format
+
+  # Standard pre-commit hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=5000"]
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: debug-statements
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+      - id: trailing-whitespace
+
+  # Conventional commit types
+  - repo: https://github.com/qoomon/git-conventional-commits
+    rev: v2.9.0
+    hooks:
+      - id: conventional-commits
+
+  - repo: local
+    hooks:
+      # Unit tests before push
+      - id: pytest
+        name: Run test suite before push
+        entry: uv run pytest
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+      # Marimo check for notebooks
+      - id: marimo-check
+        name: Check notebook quality with marimo check
+        entry: uv run marimo check --ignore-scripts --strict
+        language: system
+        types: [python]
+        files: ^notebooks/
