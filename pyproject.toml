@@ -13,9 +13,6 @@ dependencies = [
     "numpy>=2.5.5",
 ]
 
-[project.scripts]
-teaching-notebooks = "teaching_notebooks:main"
-
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -24,3 +21,6 @@ build-backend = "setuptools.build_meta"
 dev = [
     "ruff>=0.17.6",
 ]
+
+[tool.uv]
+package = false
