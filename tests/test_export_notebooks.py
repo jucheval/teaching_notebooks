@@ -33,7 +33,9 @@ class ExportNotebooksTests(unittest.TestCase):
             notebooks_dir = Path(temporary_directory) / "notebooks"
             write_notebook(notebooks_dir / "first.py")
             write_notebook(notebooks_dir / "nested" / "second.py")
-            (notebooks_dir / "utils.py").write_text("not a notebook", encoding="utf-8")
+            (notebooks_dir / "notebooks_utils.py").write_text(
+                "not a notebook", encoding="utf-8"
+            )
 
             notebooks = discover_notebooks(notebooks_dir)
 
@@ -76,7 +78,7 @@ class ExportNotebooksTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             source = Path(temporary_directory) / "notebook.py"
             source.write_text(
-                'with app.setup:\n'
+                "with app.setup:\n"
                 '    NOTEBOOK_TITLE = "Example"\n'
                 '    NOTEBOOK_LEVEL = "L3"\n'
                 '    NOTEBOOK_THEMES = ("densité",)\n',
@@ -93,7 +95,7 @@ class ExportNotebooksTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             source = Path(temporary_directory) / "notebook.py"
             source.write_text(
-                'with app.setup:\n'
+                "with app.setup:\n"
                 '    NOTEBOOK_TITLE = "Example"\n'
                 '    NOTEBOOK_LEVEL = ("L3", "M1")\n'
                 '    NOTEBOOK_THEMES = ("densité",)\n',
@@ -108,7 +110,7 @@ class ExportNotebooksTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             source = Path(temporary_directory) / "notebook.py"
             source.write_text(
-                'with app.setup:\n'
+                "with app.setup:\n"
                 '    NOTEBOOK_TITLE = "Example"\n'
                 '    NOTEBOOK_LEVEL = ("L3", "Doctorat")\n'
                 '    NOTEBOOK_THEMES = ("densité",)\n',
@@ -145,9 +147,7 @@ class ExportNotebooksTests(unittest.TestCase):
             command = run.call_args.args[0]
             self.assertIn("--force", command)
             self.assertEqual(
-                (root / "site" / "notebook" / "index.html").read_text(
-                    encoding="utf-8"
-                ),
+                (root / "site" / "notebook" / "index.html").read_text(encoding="utf-8"),
                 "<html><head><title>A &amp; B</title></head><body></body></html>",
             )
 
@@ -230,7 +230,9 @@ class ExportNotebooksTests(unittest.TestCase):
         self.assertIn('name="theme" value="loi normale"', page)
         self.assertIn('<span class="tag-theme">densité</span>', page)
         self.assertIn("card.dataset.levels.split(/\\s+/)", page)
-        self.assertIn("[...selectedLevels].some(level => cardLevels.includes(level))", page)
+        self.assertIn(
+            "[...selectedLevels].some(level => cardLevels.includes(level))", page
+        )
         self.assertIn("[...selectedThemes].some", page)
 
 
