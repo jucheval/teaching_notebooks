@@ -13,7 +13,7 @@ with app.setup:
     import altair as alt
     import marimo as mo
     import numpy as np
-    from notebooks_utils import end_note, going_further
+    from notebooks_utils import end_note, going_further, responsive, Grid
 
     LAW_KEYS = {
         "Uniforme sur le carré": "square",
@@ -783,13 +783,21 @@ def _(initial_x0, initial_y0, law):
         .configure_axis(grid=False),
     )
     figure_chart = plot_panels
-    main_widget = mo.ui.altair_chart(
-        figure_chart,
-        chart_selection=False,
-        legend_selection=False,
+    grid = Grid(
+        [[None, top_panel, legend_chart], [density_colorbar, joint_chart, right_panel]],
+        widths=[0.05, 1, 0.2],
+        heights=[0.2, 1],
+        total_width=760,
+        total_height=600,
+        row_spacing=80,
+        column_spacing=80,
     )
-    main_widget  # noqa :B018
-    return (law_key,)
+    return grid, law_key
+
+
+@app.cell
+def _(grid):
+    responsive(grid)
 
 
 @app.cell

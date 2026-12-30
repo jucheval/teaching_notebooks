@@ -13,7 +13,7 @@ with app.setup:
     import altair as alt
     import marimo as mo
     import numpy as np
-    from notebooks_utils import end_note
+    from notebooks_utils import Grid, end_note, responsive
 
     SAMPLE_SIZES = [100, 250, 500, 1000, 2000]
     GRID_SIZE = 61
@@ -279,7 +279,7 @@ def panel_background(
 
 
 @app.function
-def linked_transform_chart(
+def linked_transform_grid(
     records,
     brush_name,
     density_domain,
@@ -355,10 +355,20 @@ def linked_transform_chart(
             ],
         )
     )
-    return alt.hconcat(
-        alt.layer(left_background, left_points).resolve_scale(color="independent"),
-        alt.layer(right_background, right_points).resolve_scale(color="independent"),
-        spacing=20,
+    return Grid(
+        [
+            [
+                alt.layer(left_background, left_points).resolve_scale(
+                    color="independent"
+                ),
+                alt.layer(right_background, right_points).resolve_scale(
+                    color="independent"
+                ),
+            ]
+        ],
+        column_spacing=100,
+        total_height=400,
+        total_width=900,
     )
 
 
@@ -506,7 +516,7 @@ def _(affine_matrix, affine_n):
     affine_right_title = "Arrivée"
     if abs(affine_det) <= SINGULAR_TOLERANCE:
         affine_right_title += " — densité 2D absente"
-    affine_chart = linked_transform_chart(
+    affine_grid = linked_transform_grid(
         affine_records,
         "affine_brush",
         [0, 5],
@@ -526,11 +536,7 @@ def _(affine_matrix, affine_n):
         "v",
         right_point_size=28 * abs(affine_det) / 4,
     )
-    mo.ui.altair_chart(
-        affine_chart,
-        chart_selection=False,
-        legend_selection=False,
-    )
+    responsive(affine_grid)
     return (affine_det,)
 
 
@@ -666,7 +672,7 @@ def _(
             zip(polar_source, polar_image, strict=True)
         )
     ]
-    polar_chart = linked_transform_chart(
+    polar_grid = linked_transform_grid(
         polar_records,
         "polar_brush",
         [0, 0.4],
@@ -685,11 +691,7 @@ def _(
         "θ (rad)",
         "r",
     )
-    mo.ui.altair_chart(
-        polar_chart,
-        chart_selection=False,
-        legend_selection=False,
-    )
+    responsive(polar_grid)
 
 
 @app.cell(hide_code=True)
@@ -822,7 +824,7 @@ def _(
             zip(disk_source, disk_image, strict=True)
         )
     ]
-    disk_chart = linked_transform_chart(
+    disk_grid = linked_transform_grid(
         disk_records,
         "disk_brush",
         [0, 1],
@@ -841,11 +843,7 @@ def _(
         "u",
         "v",
     )
-    mo.ui.altair_chart(
-        disk_chart,
-        chart_selection=False,
-        legend_selection=False,
-    )
+    responsive(disk_grid)
 
 
 @app.cell
