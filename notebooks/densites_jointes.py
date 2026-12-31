@@ -653,7 +653,7 @@ def _(initial_x0, initial_y0, law):
     ).properties(
         width=330,
         height=155,
-        title="Marginale et conditionnelle de X",
+        title="Lois de X",
     )
     legend_chart = alt.layer(
         _marked_chart(
@@ -754,7 +754,7 @@ def _(initial_x0, initial_y0, law):
     ).properties(
         width=155,
         height=330,
-        title="Marginale et conditionnelle de Y",
+        title="Lois de Y",
     )
     grid = Grid(
         [
