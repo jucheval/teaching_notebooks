@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import quote
 
 from scripts.export_notebooks import (
     Notebook,
@@ -130,6 +131,7 @@ class ExportNotebooksTests(unittest.TestCase):
                 levels=("L3",),
                 themes=("densité",),
             )
+            notebook.source.write_text("source", encoding="utf-8")
 
             def create_export(command: list[str], check: bool, cwd: Path) -> None:
                 output = Path(command[command.index("-o") + 1])
@@ -149,6 +151,10 @@ class ExportNotebooksTests(unittest.TestCase):
             self.assertEqual(
                 (root / "site" / "notebook" / "index.html").read_text(encoding="utf-8"),
                 "<html><head><title>A &amp; B</title></head><body></body></html>",
+            )
+            self.assertEqual(
+                (root / "site" / "notebook.py").read_text(encoding="utf-8"),
+                "source",
             )
 
     def test_inserts_html_title_when_missing(self) -> None:
@@ -196,11 +202,49 @@ class ExportNotebooksTests(unittest.TestCase):
 
             self.assertEqual(
                 page.read_text(encoding="utf-8"),
-                '<a href="../densites_jointes/">Densités jointes</a>'
-                '<a href="../densites_jointes/?view=1#cell-2">With suffix</a>'
+                '<a href="../densites_jointes.py">Densités jointes</a>'
+                '<a href="../densites_jointes.py?view=1#cell-2">With suffix</a>'
                 '<a href="https://example.com/densites_jointes.py">External</a>'
                 '<a href="missing.py">Missing</a>',
             )
+
+    def test_rewrites_links_in_marimo_embedded_source(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            notebooks_dir = root / "notebooks"
+            current_source = notebooks_dir / "densites_jointes.py"
+            target_source = notebooks_dir / "transformations_va.py"
+            write_notebook(current_source)
+            write_notebook(target_source)
+            current = Notebook(
+                source=current_source,
+                slug="densites_jointes",
+                title="Densités jointes",
+                levels=("L3",),
+                themes=("densité",),
+            )
+            target = Notebook(
+                source=target_source,
+                slug="transformations_va",
+                title="Transformations",
+                levels=("L3",),
+                themes=("densité",),
+            )
+            escaped_source = r"\"transformations_va.py\""
+            encoded_source = quote('"transformations_va.py"', safe="")
+            page = root / "site" / "densites_jointes" / "index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text(
+                f"<script>{escaped_source}</script>"
+                f'<div data-source="{encoded_source}"></div>',
+                encoding="utf-8",
+            )
+
+            rewrite_notebook_links(page, current, [current, target])
+
+            content = page.read_text(encoding="utf-8")
+            self.assertIn(r"\"../transformations_va.py\"", content)
+            self.assertIn(quote('"../transformations_va.py"', safe=""), content)
 
     def test_index_renders_metadata_and_filter_options(self) -> None:
         notebooks = [

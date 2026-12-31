@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
 import subprocess
 import sys
@@ -178,7 +179,7 @@ def rewrite_notebook_links(
             if target is None:
                 return href_match.group(0)
 
-            target_path = f"../{quote(target.slug, safe='')}/"
+            target_path = f"../{quote(target.slug, safe='')}.py"
             href = urlunsplit(("", "", target_path, parsed.query, parsed.fragment))
             return (
                 f"{href_match.group('prefix')}{href_match.group('quote')}"
@@ -188,7 +189,25 @@ def rewrite_notebook_links(
         return HREF_ATTRIBUTE.sub(rewrite_href, match.group(0), count=1)
 
     content = page.read_text(encoding="utf-8")
-    page.write_text(ANCHOR_TAG.sub(rewrite_anchor, content), encoding="utf-8")
+    content = ANCHOR_TAG.sub(rewrite_anchor, content)
+
+    for target in notebooks:
+        if target.source.resolve() == notebook.source.resolve():
+            continue
+        relative_source = Path(
+            os.path.relpath(target.source.resolve(), notebook.source.resolve().parent)
+        ).as_posix()
+        target_path = f"../{quote(target.slug, safe='')}.py"
+        for original_path in (relative_source, f"./{relative_source}"):
+            for delimiter in ("'", '"', r"\'", r"\""):
+                original = f"{delimiter}{original_path}{delimiter}"
+                replacement = f"{delimiter}{target_path}{delimiter}"
+                content = content.replace(
+                    quote(original, safe=""), quote(replacement, safe="")
+                )
+                content = content.replace(original, replacement)
+
+    page.write_text(content, encoding="utf-8")
 
 
 def export_notebook(notebook: Notebook, site_dir: Path, root: Path) -> None:
@@ -215,6 +234,8 @@ def export_notebook(notebook: Notebook, site_dir: Path, root: Path) -> None:
     if not page.is_file():
         raise FileNotFoundError(f"marimo did not create the expected page: {page}")
     set_html_title(page, notebook.title)
+    site_dir.mkdir(parents=True, exist_ok=True)
+    (site_dir / f"{notebook.slug}.py").write_bytes(notebook.source.read_bytes())
 
 
 def main() -> None:
