@@ -352,11 +352,6 @@ def _(initial_x0, initial_y0, law):
             strict=True,
         )
     ]
-    density_ticks = [0.0, 0.25, 0.5, 0.75, 1.0]
-    density_label_expr = (
-        f"format({density_color_min} + datum.value * "
-        f"{density_color_max - density_color_min}, '.2f')"
-    )
     x_scale = alt.Scale(domain=list(plot_x_domain))
     y_scale = alt.Scale(domain=list(plot_y_domain))
     density_color = alt.Color(
@@ -373,32 +368,21 @@ def _(initial_x0, initial_y0, law):
         return cast(alt.Chart, getattr(chart, f"mark_{mark}")(**kwargs))
 
     density_colorbar = (
-        _marked_chart(alt.Chart(alt.InlineData(values=colorbar_records)), "rect")
+        alt.Chart(alt.InlineData(values=colorbar_records))
+        .mark_rect(opacity=0)
         .encode(
-            x=alt.X("x_lo:Q", axis=None, scale=alt.Scale(domain=[0.0, 1.0])),
-            x2="x_hi:Q",
-            y=alt.Y(
-                "position_lo:Q",
-                title="",
-                scale=alt.Scale(domain=[0.0, 1.0]),
-                axis=alt.Axis(
-                    orient="right",
-                    values=density_ticks,
-                    labelExpr=density_label_expr,
-                    grid=False,
-                ),
-            ),
-            y2="position_hi:Q",
             color=alt.Color(
                 "density:Q",
                 scale=alt.Scale(
                     scheme="blues",
                     domain=[density_color_min, density_color_max],
                 ),
-                legend=None,
+                legend=alt.Legend(
+                    gradientLength=alt.ExprRef("concat_4_height"), title="Densité"
+                ),
             ),
         )
-        .properties(width=14, height=330)
+        .configure_view(stroke=None)
     )
 
     if law_key == "square":
@@ -772,25 +756,17 @@ def _(initial_x0, initial_y0, law):
         height=330,
         title="Marginale et conditionnelle de Y",
     )
-    plot_panels = cast(
-        alt.VConcatChart,
-        alt.vconcat(
-            top_panel_row,
-            alt.hconcat(density_colorbar, joint_chart, right_panel, spacing=12),
-            spacing=8,
-        )
-        .resolve_scale(x="independent", y="independent")
-        .configure_axis(grid=False),
-    )
-    figure_chart = plot_panels
     grid = Grid(
-        [[None, top_panel, legend_chart], [density_colorbar, joint_chart, right_panel]],
-        widths=[0.05, 1, 0.2],
+        [
+            [None, None, top_panel, legend_chart],
+            [density_colorbar, None, joint_chart, right_panel],
+        ],  # additional None column to add some column spacing
+        widths=[0.05, 0, 1, 0.2],
         heights=[0.2, 1],
         total_width=760,
         total_height=600,
         row_spacing=80,
-        column_spacing=80,
+        column_spacing=60,
     )
     return grid, law_key
 
