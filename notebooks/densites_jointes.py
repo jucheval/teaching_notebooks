@@ -655,57 +655,32 @@ def _(initial_x0, initial_y0, law):
         height=155,
         title="Lois de X",
     )
-    legend_chart = alt.layer(
-        _marked_chart(
-            alt.Chart(alt.InlineData(values=[{"x": 0.06, "x2": 0.34, "y": 0.68}])),
-            "rule",
-            color=red,
-            strokeWidth=2.5,
-        ).encode(
-            x=alt.X("x:Q", axis=None, scale=alt.Scale(domain=[0.0, 1.0])),
-            x2="x2:Q",
-            y=alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[0.0, 1.0])),
-        ),
-        _marked_chart(
-            alt.Chart(alt.InlineData(values=[{"x": 0.06, "x2": 0.34, "y": 0.36}])),
-            "rule",
-            color=blue,
-            strokeDash=[6, 4],
-            strokeWidth=2.5,
-        ).encode(
-            x=alt.X("x:Q", axis=None, scale=alt.Scale(domain=[0.0, 1.0])),
-            x2="x2:Q",
-            y=alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[0.0, 1.0])),
-        ),
-        _marked_chart(
-            alt.Chart(
-                alt.InlineData(
-                    values=[
-                        {"x": 0.42, "y": 0.68, "label": "Marginale"},
-                        {"x": 0.42, "y": 0.36, "label": "Conditionnelle"},
-                    ]
-                )
-            ),
-            "text",
-            align="left",
-            baseline="middle",
-            fontSize=11,
-        ).encode(
-            x=alt.X("x:Q", axis=None, scale=alt.Scale(domain=[0.0, 1.0])),
-            y=alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[0.0, 1.0])),
-            text="label:N",
-        ),
-    ).properties(width=140, height=70, title="Légende")
-    top_panel_row = alt.hconcat(
-        _marked_chart(
-            alt.Chart(alt.InlineData(values=[])), "point", opacity=0
-        ).properties(
-            width=25,
-            height=155,
-        ),
-        top_panel,
-        legend_chart,
-        spacing=35,
+
+    legend_data = alt.Data(
+        values=[
+            {"category": "Marginale"},
+            {"category": "Conditionnelle"},
+        ]
+    )
+    legend_chart = (
+        alt.Chart(legend_data)
+        .mark_line(opacity=0)
+        .encode(
+            color=alt.Color(
+                "category:N",
+                scale=alt.Scale(
+                    domain=["Marginale", "Conditionnelle"], range=[red, blue]
+                ),
+                legend=alt.Legend(
+                    title="Légende",
+                    orient="none",
+                    legendX=0,
+                    legendY=20,
+                    symbolOpacity=1,
+                ),
+            )
+        )
+        .configure_view(stroke=None)
     )
     right_marginal = _marked_chart(
         alt.Chart(alt.InlineData(values=y_marginal_records)),
