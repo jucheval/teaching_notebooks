@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import warnings
+from urllib.parse import quote
 
 import altair as alt
 import marimo as mo
@@ -26,10 +27,20 @@ def end_note(
     )
 
 
-def going_further(notebooks: dict) -> mo.Html:
+def going_further(notebooks: dict[str, str]) -> mo.Html:
+    is_edit_mode = mo.app_meta().mode == "edit"
+    links = (
+        (
+            name,
+            f"?file=notebooks%2F{quote(path, safe='')}"
+            if is_edit_mode and path.endswith(".py")
+            else path,
+        )
+        for name, path in notebooks.items()
+    )
     return mo.md(
         "## Pour aller plus loin\n\n"
-        + "\n".join(f"- [{name}]({path})" for name, path in notebooks.items())
+        + "\n".join(f"- [{name}]({path})" for name, path in links)
     )
 
 

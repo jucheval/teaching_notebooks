@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import quote
 
+from notebooks.notebooks_utils import going_further
 from scripts.export_notebooks import (
     Notebook,
     discover_notebooks,
@@ -30,6 +31,47 @@ def write_notebook(path: Path) -> None:
 
 
 class ExportNotebooksTests(unittest.TestCase):
+    def test_going_further_uses_editor_file_url_in_edit_mode(self) -> None:
+        with (
+            patch("notebooks.notebooks_utils.mo.app_meta") as app_meta,
+            patch(
+                "notebooks.notebooks_utils.mo.md",
+                side_effect=lambda markdown: markdown,
+            ),
+        ):
+            app_meta.return_value.mode = "edit"
+            markdown = going_further({"Target": "transformations_va.py"})
+
+        self.assertIn(
+            "[Target](?file=notebooks%2Ftransformations_va.py)", markdown
+        )
+
+    def test_going_further_uses_source_path_outside_edit_mode(self) -> None:
+        with (
+            patch("notebooks.notebooks_utils.mo.app_meta") as app_meta,
+            patch(
+                "notebooks.notebooks_utils.mo.md",
+                side_effect=lambda markdown: markdown,
+            ),
+        ):
+            app_meta.return_value.mode = "run"
+            markdown = going_further({"Target": "transformations_va.py"})
+
+        self.assertIn("[Target](transformations_va.py)", markdown)
+
+    def test_going_further_keeps_exported_slug_in_edit_mode(self) -> None:
+        with (
+            patch("notebooks.notebooks_utils.mo.app_meta") as app_meta,
+            patch(
+                "notebooks.notebooks_utils.mo.md",
+                side_effect=lambda markdown: markdown,
+            ),
+        ):
+            app_meta.return_value.mode = "edit"
+            markdown = going_further({"Target": "../transformations_va/"})
+
+        self.assertIn("[Target](../transformations_va/)", markdown)
+
     def test_discovers_nested_notebooks_and_excludes_utils(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             notebooks_dir = Path(temporary_directory) / "notebooks"
@@ -283,8 +325,8 @@ class ExportNotebooksTests(unittest.TestCase):
             rewrite_notebook_links(page, current, [current, target])
 
             content = page.read_text(encoding="utf-8")
-            self.assertIn(r"\"../transformations_va.py\"", content)
-            self.assertIn(quote('"../transformations_va.py"', safe=""), content)
+            self.assertIn(r"\"../transformations_va/\"", content)
+            self.assertIn(quote('"../transformations_va/"', safe=""), content)
 
     def test_index_renders_metadata_and_filter_options(self) -> None:
         notebooks = [
