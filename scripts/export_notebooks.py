@@ -13,6 +13,7 @@ from urllib.parse import quote, unquote, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOKS_DIR = ROOT / "notebooks"
 SITE_DIR = ROOT / "site"
+PREAMBLE_FILE = Path(__file__).with_name("preamble.html")
 LEVELS = {"L1", "L2", "L3", "M1", "M2"}
 TITLE_ELEMENT = re.compile(r"<title\b[^>]*>.*?</title\s*>", re.IGNORECASE | re.DOTALL)
 HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
@@ -155,6 +156,23 @@ def set_html_title(page: Path, title: str) -> None:
     page.write_text(updated_content, encoding="utf-8")
 
 
+def insert_html_head_file(page: Path, html_head_file: Path) -> None:
+    content = page.read_text(encoding="utf-8")
+    head_end = HEAD_END.search(content)
+    if head_end is None:
+        raise ValueError(f"{page}: exported HTML has no </head> element")
+
+    html_head = html_head_file.read_text(encoding="utf-8").rstrip()
+    updated_content = (
+        content[: head_end.start()]
+        + "\n"
+        + html_head
+        + "\n"
+        + content[head_end.start() :]
+    )
+    page.write_text(updated_content, encoding="utf-8")
+
+
 def rewrite_notebook_links(
     page: Path, notebook: Notebook, notebooks: list[Notebook]
 ) -> None:
@@ -234,6 +252,7 @@ def export_notebook(notebook: Notebook, site_dir: Path, root: Path) -> None:
     if not page.is_file():
         raise FileNotFoundError(f"marimo did not create the expected page: {page}")
     set_html_title(page, notebook.title)
+    insert_html_head_file(page, PREAMBLE_FILE)
     site_dir.mkdir(parents=True, exist_ok=True)
     (site_dir / f"{notebook.slug}.py").write_bytes(notebook.source.read_bytes())
 

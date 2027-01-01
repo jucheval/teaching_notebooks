@@ -1,0 +1,129 @@
+<style>
+    #marimo-theme-toggle {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 99999;
+        padding: 6px 12px;
+        border-radius: 9999px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        background: rgba(128, 128, 128, 0.15);
+        backdrop-filter: blur(6px);
+        color: inherit;
+        font-family: system-ui, sans-serif;
+        font-size: 13px;
+        cursor: pointer;
+        transition: opacity 0.2s;
+    }
+
+    #marimo-theme-toggle:hover {
+        opacity: 0.85;
+    }
+</style>
+
+<script>
+    (function () {
+        const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+        let userSelectedTheme = false;
+        let selectedTheme;
+        let themeObserver;
+        const observedRoots = new WeakSet();
+        const observerOptions = {
+            attributes: true,
+            attributeFilter: ["class", "data-theme", "style"],
+            childList: true,
+            subtree: true,
+        };
+
+        function getSystemTheme() {
+            return colorScheme.matches ? "dark" : "light";
+        }
+
+        function updateButton(theme) {
+            const btn = document.getElementById("marimo-theme-toggle");
+            if (!btn) return;
+
+            if (btn.dataset.theme !== theme) btn.dataset.theme = theme;
+            const label = theme === "dark" ? "☀️ Clair" : "🌙 Sombre";
+            if (btn.textContent !== label) btn.textContent = label;
+        }
+
+        function observeRoot(root) {
+            if (!themeObserver || observedRoots.has(root)) return;
+            observedRoots.add(root);
+            themeObserver.observe(root, observerOptions);
+        }
+
+        function synchronizeMarimoTheme(theme) {
+            const roots = [document.documentElement];
+            for (let index = 0; index < roots.length; index++) {
+                const root = roots[index];
+                observeRoot(root);
+
+                for (const element of root.querySelectorAll(".marimo, .contents")) {
+                    const hasThemeClass = [
+                        "dark",
+                        "light",
+                        "dark-theme",
+                        "light-theme",
+                    ].some((name) => element.classList.contains(name));
+                    if (!element.classList.contains("marimo") && !hasThemeClass) {
+                        continue;
+                    }
+
+                    const isDark = theme === "dark";
+                    element.classList.toggle("dark", isDark);
+                    element.classList.toggle("light", !isDark);
+                    element.classList.toggle("dark-theme", isDark);
+                    element.classList.toggle("light-theme", !isDark);
+                    if (element.style.colorScheme !== theme) {
+                        element.style.colorScheme = theme;
+                    }
+                }
+
+                for (const element of root.querySelectorAll("*")) {
+                    if (element.shadowRoot) roots.push(element.shadowRoot);
+                }
+            }
+        }
+
+        function applyTheme(theme) {
+            const isDark = theme === "dark";
+            for (const element of [document.documentElement, document.body]) {
+                if (!element) continue;
+                element.classList.toggle("dark", isDark);
+                element.classList.toggle("light", !isDark);
+                element.classList.toggle("dark-theme", isDark);
+                element.classList.toggle("light-theme", !isDark);
+                if (element.dataset.theme !== theme) element.dataset.theme = theme;
+                if (element.style.colorScheme !== theme) {
+                    element.style.colorScheme = theme;
+                }
+            }
+            synchronizeMarimoTheme(theme);
+            updateButton(theme);
+        }
+
+        function synchronizeTheme() {
+            applyTheme(userSelectedTheme ? selectedTheme : getSystemTheme());
+        }
+
+        applyTheme(getSystemTheme());
+
+        window.addEventListener("DOMContentLoaded", () => {
+            const btn = document.createElement("button");
+            btn.id = "marimo-theme-toggle";
+            btn.type = "button";
+            btn.onclick = () => {
+                const currentTheme = btn.dataset.theme;
+                const next = currentTheme === "dark" ? "light" : "dark";
+                userSelectedTheme = true;
+                selectedTheme = next;
+                applyTheme(next);
+            };
+            document.body.appendChild(btn);
+            themeObserver = new MutationObserver(synchronizeTheme);
+            synchronizeTheme();
+        });
+    })();
+</script>

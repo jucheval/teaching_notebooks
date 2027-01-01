@@ -10,6 +10,7 @@ from scripts.export_notebooks import (
     Notebook,
     discover_notebooks,
     export_notebook,
+    insert_html_head_file,
     read_notebook,
     render_index,
     rewrite_notebook_links,
@@ -148,10 +149,20 @@ class ExportNotebooksTests(unittest.TestCase):
 
             command = run.call_args.args[0]
             self.assertIn("--force", command)
-            self.assertEqual(
-                (root / "site" / "notebook" / "index.html").read_text(encoding="utf-8"),
-                "<html><head><title>A &amp; B</title></head><body></body></html>",
+            exported_page = (root / "site" / "notebook" / "index.html").read_text(
+                encoding="utf-8"
             )
+            self.assertIn("<title>A &amp; B</title>", exported_page)
+            self.assertIn('btn.id = "marimo-theme-toggle"', exported_page)
+            self.assertIn("function synchronizeMarimoTheme(theme)", exported_page)
+            self.assertIn('root.querySelectorAll(".marimo, .contents")', exported_page)
+            self.assertIn(
+                "if (element.shadowRoot) roots.push(element.shadowRoot)", exported_page
+            )
+            self.assertLess(
+                exported_page.index("<title>"), exported_page.index("<style>")
+            )
+            self.assertIn("</script>\n</head>", exported_page)
             self.assertEqual(
                 (root / "site" / "notebook.py").read_text(encoding="utf-8"),
                 "source",
@@ -165,6 +176,35 @@ class ExportNotebooksTests(unittest.TestCase):
             set_html_title(page, "Example")
 
             self.assertIn("<head>  <title>Example</title>\n</head>", page.read_text())
+
+    def test_inserts_html_head_file_before_head_end(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            page = root / "index.html"
+            html_head_file = root / "preamble.html"
+            page.write_text("<html><head></head><body></body></html>", encoding="utf-8")
+            html_head_file.write_text(
+                "<style>body { color: red; }</style>\n", encoding="utf-8"
+            )
+
+            insert_html_head_file(page, html_head_file)
+
+            self.assertEqual(
+                page.read_text(encoding="utf-8"),
+                "<html><head>\n<style>body { color: red; }</style>\n</head>"
+                "<body></body></html>",
+            )
+
+    def test_rejects_html_without_head_end(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            page = root / "index.html"
+            html_head_file = root / "preamble.html"
+            page.write_text("<html><body></body></html>", encoding="utf-8")
+            html_head_file.write_text("<style></style>", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "no </head> element"):
+                insert_html_head_file(page, html_head_file)
 
     def test_rewrites_links_to_exported_notebook_pages(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
