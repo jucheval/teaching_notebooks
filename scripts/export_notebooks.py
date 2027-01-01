@@ -215,7 +215,7 @@ def rewrite_notebook_links(
         relative_source = Path(
             os.path.relpath(target.source.resolve(), notebook.source.resolve().parent)
         ).as_posix()
-        target_path = f"../{quote(target.slug, safe='')}.py"
+        target_path = f"../{quote(target.slug, safe='')}/"
         for original_path in (relative_source, f"./{relative_source}"):
             for delimiter in ("'", '"', r"\'", r"\""):
                 original = f"{delimiter}{original_path}{delimiter}"
