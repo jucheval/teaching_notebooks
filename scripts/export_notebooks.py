@@ -179,7 +179,7 @@ def rewrite_notebook_links(
             if target is None:
                 return href_match.group(0)
 
-            target_path = f"../{quote(target.slug, safe='')}.py"
+            target_path = f"../{quote(target.slug, safe='')}/"
             href = urlunsplit(("", "", target_path, parsed.query, parsed.fragment))
             return (
                 f"{href_match.group('prefix')}{href_match.group('quote')}"

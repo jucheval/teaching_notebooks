@@ -202,8 +202,8 @@ class ExportNotebooksTests(unittest.TestCase):
 
             self.assertEqual(
                 page.read_text(encoding="utf-8"),
-                '<a href="../densites_jointes.py">Densités jointes</a>'
-                '<a href="../densites_jointes.py?view=1#cell-2">With suffix</a>'
+                '<a href="../densites_jointes/">Densités jointes</a>'
+                '<a href="../densites_jointes/?view=1#cell-2">With suffix</a>'
                 '<a href="https://example.com/densites_jointes.py">External</a>'
                 '<a href="missing.py">Missing</a>',
             )
