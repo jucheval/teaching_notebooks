@@ -25,6 +25,15 @@
     (function () {
         const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
         let userSelectedTheme = false;
+        let selectedTheme;
+        let themeObserver;
+        const observedRoots = new WeakSet();
+        const observerOptions = {
+            attributes: true,
+            attributeFilter: ["class", "data-theme", "style"],
+            childList: true,
+            subtree: true,
+        };
 
         function getSystemTheme() {
             return colorScheme.matches ? "dark" : "light";
@@ -39,14 +48,43 @@
             if (btn.textContent !== label) btn.textContent = label;
         }
 
-        function getActiveTheme() {
-            const bodyTheme = document.body?.dataset.theme;
-            if (bodyTheme === "dark" || bodyTheme === "light") return bodyTheme;
+        function observeRoot(root) {
+            if (!themeObserver || observedRoots.has(root)) return;
+            observedRoots.add(root);
+            themeObserver.observe(root, observerOptions);
+        }
 
-            const documentTheme = document.documentElement.dataset.theme;
-            if (documentTheme === "dark" || documentTheme === "light") return documentTheme;
+        function synchronizeMarimoTheme(theme) {
+            const roots = [document.documentElement];
+            for (let index = 0; index < roots.length; index++) {
+                const root = roots[index];
+                observeRoot(root);
 
-            return getSystemTheme();
+                for (const element of root.querySelectorAll(".marimo, .contents")) {
+                    const hasThemeClass = [
+                        "dark",
+                        "light",
+                        "dark-theme",
+                        "light-theme",
+                    ].some((name) => element.classList.contains(name));
+                    if (!element.classList.contains("marimo") && !hasThemeClass) {
+                        continue;
+                    }
+
+                    const isDark = theme === "dark";
+                    element.classList.toggle("dark", isDark);
+                    element.classList.toggle("light", !isDark);
+                    element.classList.toggle("dark-theme", isDark);
+                    element.classList.toggle("light-theme", !isDark);
+                    if (element.style.colorScheme !== theme) {
+                        element.style.colorScheme = theme;
+                    }
+                }
+
+                for (const element of root.querySelectorAll("*")) {
+                    if (element.shadowRoot) roots.push(element.shadowRoot);
+                }
+            }
         }
 
         function applyTheme(theme) {
@@ -57,27 +95,17 @@
                 element.classList.toggle("light", !isDark);
                 element.classList.toggle("dark-theme", isDark);
                 element.classList.toggle("light-theme", !isDark);
-                element.dataset.theme = theme;
-                element.style.colorScheme = theme;
+                if (element.dataset.theme !== theme) element.dataset.theme = theme;
+                if (element.style.colorScheme !== theme) {
+                    element.style.colorScheme = theme;
+                }
             }
+            synchronizeMarimoTheme(theme);
             updateButton(theme);
         }
 
         function synchronizeTheme() {
-            if (userSelectedTheme) {
-                updateButton(getActiveTheme());
-                return;
-            }
-
-            const theme = getSystemTheme();
-            if (
-                document.documentElement.dataset.theme !== theme ||
-                document.body?.dataset.theme !== theme
-            ) {
-                applyTheme(theme);
-            } else {
-                updateButton(theme);
-            }
+            applyTheme(userSelectedTheme ? selectedTheme : getSystemTheme());
         }
 
         applyTheme(getSystemTheme());
@@ -90,18 +118,12 @@
                 const currentTheme = btn.dataset.theme;
                 const next = currentTheme === "dark" ? "light" : "dark";
                 userSelectedTheme = true;
+                selectedTheme = next;
                 applyTheme(next);
             };
             document.body.appendChild(btn);
-            applyTheme(getSystemTheme());
-
-            const observer = new MutationObserver(synchronizeTheme);
-            const options = {
-                attributes: true,
-                attributeFilter: ["class", "data-theme", "style"],
-            };
-            observer.observe(document.documentElement, options);
-            observer.observe(document.body, options);
+            themeObserver = new MutationObserver(synchronizeTheme);
+            synchronizeTheme();
         });
     })();
 </script>

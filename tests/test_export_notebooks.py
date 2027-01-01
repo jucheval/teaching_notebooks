@@ -154,6 +154,11 @@ class ExportNotebooksTests(unittest.TestCase):
             )
             self.assertIn("<title>A &amp; B</title>", exported_page)
             self.assertIn('btn.id = "marimo-theme-toggle"', exported_page)
+            self.assertIn("function synchronizeMarimoTheme(theme)", exported_page)
+            self.assertIn('root.querySelectorAll(".marimo, .contents")', exported_page)
+            self.assertIn(
+                "if (element.shadowRoot) roots.push(element.shadowRoot)", exported_page
+            )
             self.assertLess(
                 exported_page.index("<title>"), exported_page.index("<style>")
             )
